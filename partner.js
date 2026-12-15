@@ -196,7 +196,7 @@ function refreshSelectors(followLatest=false){
 function streakRows(cur,curr){
   let all=historyCache.get(cur);
   if(!all){
-    const ms=months().filter(m=>m<=cur),by=new Map();
+    const by=new Map();
     data.forEach(r=>{if(!r.month||r.month>cur)return;const k=key(r);if(!by.has(k))by.set(k,{});by.get(k)[r.month]=r;});
     all=[];
     by.forEach(hist=>{
@@ -210,7 +210,7 @@ function streakRows(cur,curr){
   const currentKeys=new Set(curr.map(key));
   return all.filter(r=>currentKeys.has(key(r)));
 }
-function risks(cur,curr,prior,ch){const pmap=new Map(prior.map(r=>[key(r),r])),o2x=new Set((ch.oToX||[]).map(x=>`${x.outlet}|||${x.businessNo}|||${x.entity}`));return streakRows(cur,curr).filter(r=>E.some(e=>L.normStatus(r.statuses?.[e])==='X')).map(r=>{let score=0,xCount=0;E.forEach(e=>{if(L.normStatus(r.statuses?.[e])!=='X')return;xCount++;score+=2;const st=r.entityStreak[e]||0;if(st>=2)score+=3*Math.min(st-1,3);if(o2x.has(`${r.outlet}|||${r.businessNo}|||${e}`))score+=4;if(!L.normStatus(pmap.get(key(r))?.statuses?.[e]))score+=2;});return {...r,score,xCount,priority:score>=12?'P1':score>=7?'P2':'P3'};}).sort((a,b)=>b.score-a.score||b.xCount-a.xCount||String(a.businessName).localeCompare(String(b.businessName),'ko'));}
+function risks(cur,curr,prior,ch,streaks=streakRows(cur,curr)){const pmap=new Map(prior.map(r=>[key(r),r])),o2x=new Set((ch.oToX||[]).map(x=>`${x.outlet}|||${x.businessNo}|||${x.entity}`));return streaks.filter(r=>E.some(e=>L.normStatus(r.statuses?.[e])==='X')).map(r=>{let score=0,xCount=0;E.forEach(e=>{if(L.normStatus(r.statuses?.[e])!=='X')return;xCount++;score+=2;const st=r.entityStreak[e]||0;if(st>=2)score+=3*Math.min(st-1,3);if(o2x.has(`${r.outlet}|||${r.businessNo}|||${e}`))score+=4;if(!L.normStatus(pmap.get(key(r))?.statuses?.[e]))score+=2;});return {...r,score,xCount,priority:score>=12?'P1':score>=7?'P2':'P3'};}).sort((a,b)=>b.score-a.score||b.xCount-a.xCount||String(a.businessName).localeCompare(String(b.businessName),'ko'));}
 const actionMap=()=>new Map(actions.map(a=>[a.key,a]));
 function actionFor(r){
  const k=key(r),saved=actionIndex.get(k)||{};
@@ -227,7 +227,7 @@ function actionFor(r){
   partnerSavedFields:edited,partnerPending:!!saved.partnerPending,monthlyHistorical:true};
 }
 function statusLabel(s){return ({TODO:'미조치',IN_PROGRESS:'진행중',WAITING:'회신대기',DONE:'완료'})[s]||'미조치';}
-function renderPersist(cur,curr){const rows=streakRows(cur,curr);let pa=0,ps=0,a3=0,a3s=0;rows.forEach(r=>{let hp=false;E.forEach(e=>{if((r.entityStreak[e]||0)>=2){ps++;hp=true;}});if(hp)pa++;if(E.every(e=>L.normStatus(r.statuses?.[e])==='X')){a3++;a3s+=3;}});$('persistAbs').textContent=`${pa}처`;if($('persistState'))$('persistState').textContent=`${ps}건`;$('all3Abs').textContent=`${a3}처`;if($('all3State'))$('all3State').textContent=`${a3s}건`;}
+function renderPersist(cur,curr,rows=streakRows(cur,curr)){let pa=0,ps=0,a3=0,a3s=0;rows.forEach(r=>{let hp=false;E.forEach(e=>{if((r.entityStreak[e]||0)>=2){ps++;hp=true;}});if(hp)pa++;if(E.every(e=>L.normStatus(r.statuses?.[e])==='X')){a3++;a3s+=3;}});$('persistAbs').textContent=`${pa}처`;if($('persistState'))$('persistState').textContent=`${ps}건`;$('all3Abs').textContent=`${a3}처`;if($('all3State'))$('all3State').textContent=`${a3s}건`;}
 function comparison(prior,curr,available){
  return available?L.compare(prior,curr):{xToO:[],oToX:[],newSupply:[],stoppedSupply:[]};
 }
@@ -255,19 +255,21 @@ function setDashboardAccess(visible){
 function render(){
  const cur=$('month')?.value;if(!cur)return renderEmpty();
  const prev=prevMonth(cur),curr=scope(cur),prior=prev?scope(prev):[],s=L.summarize(curr),ps=L.summarize(prior),
-  ch=comparison(prior,curr,!!prev),rr=risks(cur,curr,prior,ch),changeCount=items=>prev?items.length.toLocaleString():'—';
+  ch=comparison(prior,curr,!!prev),streaks=streakRows(cur,curr),rr=risks(cur,curr,prior,ch,streaks),changeCount=items=>prev?items.length.toLocaleString():'—';
  $('scopeLabel').textContent=selectionLabel();if($('workScope'))$('workScope').textContent=selectionLabel();
  $('rate').textContent=pct(s.rate);
- $('rate').closest('.kpi').querySelector('small').textContent=`O ${s.O.toLocaleString()}건 / O+X ${s.evaluated.toLocaleString()}건`;
+ $('rate').closest('.kpi').querySelector('small').textContent=`연동 ${s.O.toLocaleString()}건 / 평가 ${s.evaluated.toLocaleString()}건`;
  $('xCount').textContent=s.X.toLocaleString();$('needCount').textContent=s.needAbsolute.toLocaleString();$('supplyCount').textContent=s.suppliedAbsolute.toLocaleString();
  $('x2o').textContent=changeCount(ch.xToO);$('o2x').textContent=changeCount(ch.oToX);
- if($('targetNeed'))$('targetNeed').textContent=`${s.evaluated?Math.ceil(Math.max(0,TARGET*s.evaluated-s.O)):0}건`;
- renderPersist(cur,curr);
+ for(const el of document.querySelectorAll('.metrics .v[data-unit]'))el.classList.toggle('unavailable',el.textContent==='—');
+ 
+ renderPersist(cur,curr,streaks);
+ window.DCMTrend?.update(data,cur,null,$('outlet')?.value,s);
  $('entityCards').innerHTML=E.map(e=>{const x=s.byEntity[e];return `<div class="entity"><h3>${e}</h3><div class="rate">${pct(x.rate)}</div><div class="meter"><i style="width:${x.rate==null?0:x.rate*100}%"></i></div><small>O ${x.O.toLocaleString()} · X ${x.X.toLocaleString()} · 평가 ${(x.O+x.X).toLocaleString()}</small></div>`}).join('');
  $('changeSub').textContent=prev?`${monthLabel(prev)} → ${monthLabel(cur)}`:'이전 월 자료가 없어 변화를 비교할 수 없습니다.';
  $('deltaRate').textContent=prev&&s.rate!=null&&ps.rate!=null?pp(s.rate-ps.rate):'—';$('kpiDeltaRate').textContent=$('deltaRate').textContent;
  $('newSupply').textContent=changeCount(ch.newSupply);$('stopSupply').textContent=changeCount(ch.stoppedSupply);$('changeX2O').textContent=changeCount(ch.xToO);
- actionContext=buildActionContext(cur,curr,prior,ch,rr);renderAction();
+ actionContext=buildActionContext(cur,curr,prior,ch,rr,streaks);renderAction();
 }
 const ACTION_VIEWS={
   x:'우선 조치 필요처',
@@ -303,11 +305,11 @@ function evaluated(r,entity='all'){
 function hasCurrentX(r,entity='all'){
   return (entity==='all'?E:[entity]).some(e=>L.normStatus(r.statuses?.[e])==='X');
 }
-function buildActionContext(cur,curr,prior,ch,rr){
+function buildActionContext(cur,curr,prior,ch,rr,streaks=streakRows(cur,curr)){
   // The monthly archive depends on the data snapshot, not the selected filter.
   if(historyInput!==data){window.DCM_MONTHLY_ACTION_HISTORY?.refresh(data);historyInput=data;}
   const riskByKey=new Map(rr.map(r=>[key(r),r]));
-  const streakByKey=new Map(streakRows(cur,curr).map(r=>[key(r),r]));
+  const streakByKey=new Map(streaks.map(r=>[key(r),r]));
   const prevByKey=new Map(prior.map(r=>[key(r),r]));
   const improved=new Map(),worsened=new Map();
   const newSupply=new Map(),stoppedSupply=new Map();
@@ -352,7 +354,8 @@ function buildActionContext(cur,curr,prior,ch,rr){
 function filterActionRows(ctx,view='x',entity='all',search=''){
   if(!ctx)return [];
   const scopeEntities=entity==='all'?E:[entity];
-  const q=String(search||'').trim().toLocaleLowerCase('ko');
+  const q=String(search||'').trim().toLowerCase();
+  const digits=/^[\d\s-]+$/.test(q)?q.replace(/\D/g,''):'';
   return ctx.rows.filter(r=>{
     const k=key(r),statuses=r.statuses||{},prior=ctx.prevByKey.get(k);
     let include=false;
@@ -370,8 +373,8 @@ function filterActionRows(ctx,view='x',entity='all',search=''){
     }
     if(!include)return false;
     if(!q)return true;
-    return [r.businessName,r.businessNo,r.outlet,r.manager].some(x=>String(x||'').toLocaleLowerCase('ko').includes(q))||
-     (/^[\d\s-]+$/.test(q)&&q.replace(/\D/g,'').length>0&&String(r.businessNo||'').replace(/\D/g,'').includes(q.replace(/\D/g,'')));
+    return [r.businessName,r.businessNo,r.outlet,r.manager].some(x=>String(x||'').toLowerCase().includes(q))||
+     (digits&&String(r.businessNo||'').replace(/\D/g,'').includes(digits));
   });
 }
 function setActionView(view,{scroll=true,kpi=null}={}){
@@ -383,7 +386,7 @@ function setActionView(view,{scroll=true,kpi=null}={}){
   if($('actionView'))$('actionView').value=actionBase;
   if($('actionDetail'))$('actionDetail').value=actionDetail;
   if($('actionSearch'))$('actionSearch').value='';
-  renderAction();
+  renderAction(true);
   if(scroll)jumpTo('action');
 }
 function chooseActionBase(value){
@@ -391,7 +394,7 @@ function chooseActionBase(value){
  actionDetail='all';actionView=actionBase;
  if($('actionView'))$('actionView').value=actionBase;
  if($('actionDetail'))$('actionDetail').value='all';
- activeKpi=null;actionLimit=30;renderAction();
+ activeKpi=null;actionLimit=30;renderAction(true);
 }
 function chooseActionDetail(value){
  actionDetail=DETAIL_VIEWS.includes(value)?value:'all';
@@ -399,7 +402,7 @@ function chooseActionDetail(value){
  actionView=actionDetail==='all'?actionBase:actionDetail;
  if($('actionView'))$('actionView').value=actionBase;
  if($('actionDetail'))$('actionDetail').value=actionDetail;
- activeKpi=null;actionLimit=30;renderAction();
+ activeKpi=null;actionLimit=30;renderAction(true);
 }
 function updateKpiSelection(){
   document.querySelectorAll('.kpi[data-kpi]').forEach(card=>{
@@ -426,22 +429,27 @@ function actionFieldCell(a,k,field,canEdit=true){
     input='<span class="readonly-action" title="'+(a.monthlyHistorical?'기존 조치 내용':'현재 X가 없는 신규 거래처는 조회 전용입니다.')+'">'+raw+'</span>';
   }else if(field==='reasonCode'){
     const opts=Object.entries(reasons).map(([c,label])=>`<option value="${esc(c)}" ${v.partnerValue===c?'selected':''}>${esc(c)} ${esc(label)}</option>`).join('');
-    input=`<select class="${cls}" data-field="${field}" data-key="${keyAttr}"><option value="" ${!v.partnerValue?'selected':''}>업체 미입력</option>${opts}</select>`;
+    input=`<select class="${cls}" aria-label="업체 ${({reasonCode:'원인',plan:'조치계획',status:'상태'})[field]}" data-field="${field}" data-key="${keyAttr}"><option value="" ${!v.partnerValue?'selected':''}>업체 미입력</option>${opts}</select>`;
   }else if(field==='status'){
-    input=`<select class="${cls}" data-field="${field}" data-key="${keyAttr}"><option value="" ${!v.partnerValue?'selected':''}>업체 미입력</option>${['TODO','IN_PROGRESS','WAITING','DONE'].map(code=>`<option value="${code}" ${v.partnerValue===code?'selected':''}>${statusLabel(code)}</option>`).join('')}</select>`;
+    input=`<select class="${cls}" aria-label="업체 ${({reasonCode:'원인',plan:'조치계획',status:'상태'})[field]}" data-field="${field}" data-key="${keyAttr}"><option value="" ${!v.partnerValue?'selected':''}>업체 미입력</option>${['TODO','IN_PROGRESS','WAITING','DONE'].map(code=>`<option value="${code}" ${v.partnerValue===code?'selected':''}>${statusLabel(code)}</option>`).join('')}</select>`;
   }else{
-    input=`<input class="${cls} plan" type="text" maxlength="3000" data-field="${field}" data-key="${keyAttr}" value="${value}" placeholder="업체 조치계획 입력">`;
+    input=`<input class="${cls} plan" type="text" maxlength="3000" aria-label="업체 ${({reasonCode:'원인',plan:'조치계획',status:'상태'})[field]}" data-field="${field}" data-key="${keyAttr}" value="${value}" placeholder="업체 조치계획 입력">`;
   }
   const label=({reasonCode:'원인',plan:'조치계획',status:'상태'}[field]||field);
   input=input.replace(/<(select|input) /,(_match,tag)=>`<${tag} aria-label="${esc(k.replace('|||',' '))} 업체 ${label}" `);
   return `<td class="dual-action-cell" data-label="${label}"><div class="dual-master"><b>마스터</b><span title="${esc(v.masterLabel)}">${esc(v.masterLabel)}</span></div><div class="dual-partner"><b>업체</b>${input}</div>${wip?'<small class="pending-indicator">서버 전송 대기</small>':''}</td>`;
 }
-function renderAction(){
+let displayed=[];
+function renderAction(listOnly=false){
   syncActionViewOptions($('month')?.value);
   const rr=filterActionRows(actionContext,actionView,'all',actionSearch);
   const visible=rr.slice(0,actionLimit),body=$('actionBody');
   if(!body)return;
-  body.innerHTML=visible.map(r=>{
+  // Filter text and pagination leave the underlying SRM scope and saved values intact.
+  const same=listOnly&&visible.length&&visible.length===displayed.length&&visible.every((r,i)=>r===displayed[i]);
+  displayed=visible;
+  if(actionLimit===30&&body.closest?.('.table-wrap'))body.closest('.table-wrap').scrollTop=0;
+  if(!same)body.innerHTML=visible.map(r=>{
     const a=actionFor(r),k=key(r),pa=a.partnerAction||{},
       hasPartner=(a.monthlyHistorical?a.partnerSavedFields||[]:pa.editedFields||[]).some(f=>EDIT_FIELDS.includes(f)),
       hasX=hasCurrentX(r),
@@ -480,7 +488,7 @@ function renderAction(){
   if($('actionScope'))$('actionScope').textContent=selectionLabel()+(actionSearch.trim()?` · 검색: ${actionSearch.trim()}`:'');
   if($('actionSearchClear'))$('actionSearchClear').hidden=!actionSearch.trim();
   updateKpiSelection();
-  scheduleSrmRender();
+  if(!listOnly)scheduleSrmRender();
 }
 function scheduleSrmRender(){
   // Allow KPI and first 30 Action rows to paint before recalculating SRM tables.
@@ -549,7 +557,14 @@ function startActionPolling(){
   actionPoll=setInterval(()=>checkActionRevision(),12000);
   dataPoll=setInterval(()=>{if(navigator.onLine!==false&&document.visibilityState==='visible'&&Date.now()-lastEditAt>10000&&!document.activeElement?.closest?.('#actionBody'))pull();},180000);
 }
-function renderEmpty(){if($('scopeLabel'))$('scopeLabel').textContent=selectionLabel();if($('workScope'))$('workScope').textContent=selectionLabel();if($('actionScope'))$('actionScope').textContent='조회 자료 없음';if($('actionSearchClear'))$('actionSearchClear').hidden=true;if($('actionShown'))$('actionShown').textContent='0 / 0처 표시';if($('actionMore'))$('actionMore').hidden=true;['rate','kpiDeltaRate','xCount','needCount','supplyCount','x2o','o2x','targetNeed','deltaRate','newSupply','stopSupply','changeX2O'].forEach(id=>{if($(id))$(id).textContent='-';});['persistAbs','persistState','all3Abs','all3State'].forEach(id=>{if($(id))$(id).textContent='-';});actionContext=null;$('actionBody').innerHTML='<tr><td colspan="9" class="empty">표시할 데이터가 없습니다.</td></tr>';if($('actionFilterCount'))$('actionFilterCount').textContent='0처';$('entityCards').innerHTML=E.map(e=>`<div class="entity"><h3>${e}</h3><div class="rate">-</div></div>`).join('');}
+function renderEmpty(){
+ window.DCMTrend?.clear();
+ for(const el of document.querySelectorAll('.metrics .v[data-unit]'))el.classList.add('unavailable');
+ const note=$('rate')?.closest?.('.kpi')?.querySelector?.('small');
+ if(note)note.textContent='평가 자료 없음';
+ if($('changeSub'))$('changeSub').textContent='비교할 자료가 없습니다.';
+ if($('actionViewTitle'))$('actionViewTitle').textContent='전체 거래처';
+ if($('scopeLabel'))$('scopeLabel').textContent=selectionLabel();if($('workScope'))$('workScope').textContent=selectionLabel();if($('actionScope'))$('actionScope').textContent='조회 자료 없음';if($('actionSearchClear'))$('actionSearchClear').hidden=true;if($('actionShown'))$('actionShown').textContent='0 / 0처 표시';if($('actionMore'))$('actionMore').hidden=true;['rate','kpiDeltaRate','xCount','needCount','supplyCount','x2o','o2x','targetNeed','deltaRate','newSupply','stopSupply','changeX2O'].forEach(id=>{if($(id))$(id).textContent='-';});['persistAbs','persistState','all3Abs','all3State'].forEach(id=>{if($(id))$(id).textContent='-';});actionContext=null;$('actionBody').innerHTML='<tr><td colspan="9" class="empty">표시할 데이터가 없습니다.</td></tr>';if($('actionFilterCount'))$('actionFilterCount').textContent='0처';$('entityCards').innerHTML=E.map(e=>`<div class="entity"><h3>${e}</h3><div class="rate">-</div></div>`).join('');}
 async function request(payload){
  const generation=sessionGeneration,controller=new AbortController(),timer=setTimeout(()=>controller.abort(),['partnerLogin','partnerActionRevision'].includes(payload.type)?9000:18000);
  ownedRequests.add(controller);
@@ -640,7 +655,7 @@ async function login(){
  $('loginError').textContent='';
  if(!company||!secret){$('loginError').textContent='업체명과 접속코드를 입력해 주세요.';return;}
  retireRequests();const generation=sessionGeneration;
- loginInProgress=true;$('loginBtn').disabled=true;$('loginBtn').textContent='인증 중...';
+ loginInProgress=true;window.prepareSRM?.();$('loginBtn').disabled=true;$('loginBtn').textContent='인증 중...';
  try{
   // A warm server snapshot can return KPIs and Action values in the LOGIN response.
   // If the cache is cold the same endpoint authenticates immediately without scanning sheets.
@@ -670,10 +685,10 @@ async function login(){
     }
   }else{void pull();}
  }catch(err){if(generation===sessionGeneration&&!err.stale)$('loginError').textContent=err.message||'로그인에 실패했습니다.';}
- finally{if(generation===sessionGeneration){loginInProgress=false;$('loginBtn').disabled=false;$('loginBtn').textContent='접속하기';}}
+ finally{if(generation===sessionGeneration){loginInProgress=false;$('loginBtn').disabled=false;$('loginBtn').textContent='로그인';}}
 }
-function logout(clear=true){monthChosen=false;setDashboardAccess(false);retireRequests();clearInterval(actionPoll);clearInterval(dataPoll);clearTimeout(srmNotifyTimer);clearTimeout(srmRenderTimer);srmAnnounced=false;historyInput=null;lastDashboardRevision='';partner='';password='';partnerVerified=false;lastActionRevision=null;revisionSupported=false;actionFetchBusy=false;actionCheckBusy=false;loadingData=false;savingBatch=false;loginInProgress=false;lastActionFullPullAt=0;dashboardReceivedAt=0;dashboardUpdatedAt='';setDashboardStatus('접속 후 마스터 현황을 확인합니다.','empty');setActionStatus('접속 후 조치 내용을 확인합니다.',false,true);$('loginBtn').disabled=false;$('loginBtn').textContent='접속하기';$('loginError').textContent='';
- window.dispatchEvent(new CustomEvent('dcm-partner-logged-out'));data=[];actions=[];remoteActions=[];actionIndex.clear();actionOverrides={};historyCache.clear();actionContext=null;actionView='supplied';actionBase='supplied';actionDetail='all';actionSearch='';activeKpi=null;actionLimit=30;offlineServer=false;updateSaveButton();if($('actionView'))$('actionView').value='supplied';if($('actionDetail'))$('actionDetail').value='all';if($('actionSearch'))$('actionSearch').value='';if(clear){sessionStorage.removeItem(SESSION_PARTNER);sessionStorage.removeItem(SESSION_PASSWORD);}$('partnerName').textContent='-';$('partnerLogin').classList.remove('hidden-login');$('loginPassword').value='';refreshSelectors();renderEmpty();}
+function logout(clear=true){monthChosen=false;setDashboardAccess(false);retireRequests();clearInterval(actionPoll);clearInterval(dataPoll);clearTimeout(srmNotifyTimer);clearTimeout(srmRenderTimer);srmAnnounced=false;historyInput=null;lastDashboardRevision='';partner='';password='';partnerVerified=false;lastActionRevision=null;revisionSupported=false;actionFetchBusy=false;actionCheckBusy=false;loadingData=false;savingBatch=false;loginInProgress=false;lastActionFullPullAt=0;dashboardReceivedAt=0;dashboardUpdatedAt='';setDashboardStatus('접속 후 마스터 현황을 확인합니다.','empty');setActionStatus('접속 후 조치 내용을 확인합니다.',false,true);$('loginBtn').disabled=false;$('loginBtn').textContent='로그인';$('loginError').textContent='';
+ window.dispatchEvent(new CustomEvent('dcm-partner-logged-out'));data=[];actions=[];remoteActions=[];actionIndex.clear();actionOverrides={};historyCache.clear();displayed=[];actionContext=null;actionView='supplied';actionBase='supplied';actionDetail='all';actionSearch='';activeKpi=null;actionLimit=30;offlineServer=false;updateSaveButton();if($('actionView'))$('actionView').value='supplied';if($('actionDetail'))$('actionDetail').value='all';if($('actionSearch'))$('actionSearch').value='';if(clear){sessionStorage.removeItem(SESSION_PARTNER);sessionStorage.removeItem(SESSION_PASSWORD);}$('partnerName').textContent='-';$('partnerLogin').classList.remove('hidden-login');$('loginPassword').value='';refreshSelectors();renderEmpty();}
 async function exportActions(){const cur=$('month')?.value;if(!cur)return;try{await ensureXLSX();}catch(e){alert(e.message||e);return;}const prev=prevMonth(cur),curr=scope(cur),prior=prev?scope(prev):[],ch=comparison(prior,curr,!!prev),ctx=actionContext?.month===cur?actionContext:buildActionContext(cur,curr,prior,ch,risks(cur,curr,prior,ch)),rr=filterActionRows(ctx,actionView,'all',actionSearch);const rows=rr.map(r=>{const a=actionFor(r),c=a.reasonCode||'',m=a.masterAction||a,p=a.partnerAction||{},owned=new Set(p.editedFields||[]),pv=f=>owned.has(f)?String(p[f]??''):'';return {'파트너사':partner,'기준월':cur,'업체/권역':r.outlet,'실사업자번호':r.businessNo,'실사업자명':r.businessName,'미연동 기간':hasCurrentX(r)?`${r.streak}개월`:'—','대웅제약':L.normStatus(r.statuses?.['대웅제약'])||'','대웅바이오':L.normStatus(r.statuses?.['대웅바이오'])||'','한올바이오':L.normStatus(r.statuses?.['한올바이오'])||'','원인코드':c,'원인':reasons[c]||'','조치계획':a.plan||'','상태':statusLabel(a.status||'TODO'),'마스터 원인코드':m.reasonCode||'','업체 원인코드':pv('reasonCode'),'마스터 조치계획':m.plan||'','업체 조치계획':pv('plan'),'마스터 상태':statusLabel(m.status||'TODO'),'업체 상태':pv('status')?statusLabel(pv('status')):'','업체 수정일시':p.updatedAt||''};});const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows),'Action Board');XLSX.writeFile(wb,`DCM_ActionBoard_${partner}_${cur}_${actionView}.xlsx`);}
 function start(){
   const resetContext=()=>{actionLimit=30;render();};
@@ -681,12 +696,12 @@ function start(){
   $('month').addEventListener('change',()=>{monthChosen=true;resetContext();});
   $('actionView').addEventListener('change',ev=>chooseActionBase(ev.target.value));
   $('actionDetail').addEventListener('change',ev=>chooseActionDetail(ev.target.value));
-  $('actionSearch').addEventListener('input',ev=>{actionSearch=ev.target.value;activeKpi=null;actionLimit=30;renderAction();});
+  $('actionSearch').addEventListener('input',ev=>{if(ev.isComposing||actionSearch===ev.target.value)return;actionSearch=ev.target.value;activeKpi=null;actionLimit=30;renderAction(true);});
   $('actionSearchClear')?.addEventListener('click',()=>{
-    actionSearch='';$('actionSearch').value='';actionLimit=30;renderAction();$('actionSearch').focus();
+    actionSearch='';$('actionSearch').value='';actionLimit=30;renderAction(true);$('actionSearch').focus();
   });
   $('actionFilterReset').addEventListener('click',()=>setActionView('supplied',{scroll:false}));
-  $('actionMore').addEventListener('click',()=>{actionLimit+=50;renderAction();});
+  $('actionMore').addEventListener('click',()=>{actionLimit+=50;renderAction(true);});
   $('actionBody').addEventListener('change',event=>{
     const el=event.target.closest('[data-field]');
     if(!el)return;
@@ -719,6 +734,9 @@ function start(){
   };
   $('logoutBtn').onclick=()=>logout(true);
   $('loginBtn').onclick=login;
+  $('actionSearch').addEventListener('compositionend',ev=>{
+   if(actionSearch!==ev.target.value){actionSearch=ev.target.value;activeKpi=null;actionLimit=30;renderAction(true);}
+  });
   $('loginPassword').addEventListener('keydown',ev=>{if(ev.key==='Enter')login();});
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')void checkActionRevision();});
   window.addEventListener('online',()=>{revisionRetryAt=0;void checkActionRevision();});
