@@ -50,7 +50,7 @@
 <div class="action-scope-row"><span id="actionScope" role="status" aria-live="polite">조회 범위 확인 중</span><button type="button" class="btn" id="actionSearchClear" hidden>검색어 해제</button></div><div class="action-list-meta"><div><strong id="actionViewTitle">전체 거래처</strong><span id="actionFilterCount" aria-live="polite">조회 대기</span></div>
   <div class="status-legend"><span class="status-pill status-o">O</span> 연동 <span class="status-pill status-x">X</span> 미연동 <span class="status-pill status-na">—</span> 미평가</div>
 </div>
-<div class="table-wrap" tabindex="0" role="region" aria-label="상세 데이터 표"><table><thead><tr><th class="key-col name-col">거래처명 / 사업자번호</th><th>업체·권역</th><th>대웅제약</th><th>대웅바이오</th><th>한올바이오</th><th>미연동 기간</th><th>원인</th><th>조치계획</th><th>상태</th></tr></thead><tbody id="actionBody"><tr><td colspan="9" class="empty">로그인 후 데이터를 불러옵니다.</td></tr></tbody></table></div><div class="partner-pagination"><span id="actionShown"></span><button class="btn" type="button" id="actionMore" hidden>거래처 50건 더 보기</button></div></section><footer><button class="btn danger" id="resetActionBtn">미전송 입력 삭제</button> 마스터와 업체의 조치는 따로 저장됩니다. 미전송 입력을 삭제해도 이미 전송한 기록은 유지됩니다.</footer></main><script src="logic.js?v=20261021usability1"></script><script src="data/monthly-action-history.js?v=20261014m2"></script><script src="trend.js?v=20261215"></script><script src="partner.js?v=20261215"></script><script src="login-memory.js?v=20261215"></script><script>
+<div class="table-wrap" tabindex="0" role="region" aria-label="상세 데이터 표"><table><thead><tr><th class="key-col name-col">거래처명 / 사업자번호</th><th>업체·권역</th><th>대웅제약</th><th>대웅바이오</th><th>한올바이오</th><th>미연동 기간</th><th>원인</th><th>조치계획</th><th>상태</th></tr></thead><tbody id="actionBody"><tr><td colspan="9" class="empty">로그인 후 데이터를 불러옵니다.</td></tr></tbody></table></div><div class="partner-pagination"><span id="actionShown"></span><button class="btn" type="button" id="actionMore" hidden>거래처 50건 더 보기</button></div></section><footer><button class="btn danger" id="resetActionBtn">미전송 입력 삭제</button> 마스터와 업체의 조치는 따로 저장됩니다. 미전송 입력을 삭제해도 이미 전송한 기록은 유지됩니다.</footer></main><template id="appAssets"><script src="logic.js?v=20261021usability1"></script><script src="data/monthly-action-history.js?v=20261014m2"></script><script src="trend.js?v=20261215"></script><script src="partner.js?v=20261215a"></script></template><script src="login-memory.js?v=20261215"></script><script>
 (()=>{
   const params = new URLSearchParams(location.search);
   const partner = params.get('partner');
@@ -71,33 +71,58 @@
 })();
 </script><template id="srmAssets"><script src="srm-metrics.js?v=20261015srm5"></script><script src="srm-workflow.js?v=20261021scope1"></script></template>
 <script>
-/* Fetch the two optional workflow scripts in parallel with the login request.
-   Keep their order, and let failed requests retry without reloading the form. */
 (()=>{
- const retry=document.getElementById('srmRetry');
- const scripts=[...document.getElementById('srmAssets').content.querySelectorAll('script')];
- let loading;
- window.prepareSRM=()=>{
-  if(loading)return loading;
-  retry.hidden=true;
-  loading=scripts.reduce((prev,asset)=>prev.then(()=>new Promise((resolve,reject)=>{
-   if(asset.dataset.ready)return resolve();
-   const script=document.createElement('script');
-   script.async=false;
-   script.src=asset.src;
-   script.onload=()=>{asset.dataset.ready='1';resolve();};
-   script.onerror=()=>{script.remove();reject();};
-   document.head.append(script);
-  })),Promise.resolve()).then(()=>true,()=>{retry.hidden=false;loading=null;return false;});
-  return loading;
- };
+ const $=id=>document.getElementById(id);
+ // Scripts depend on declaration order. A retry keeps earlier successes.
+ function loader(id){
+  const queue=[...$(id).content.querySelectorAll('script')];
+  let pending;
+  return ()=>{
+   if(pending)return pending;
+   for(const a of queue.slice(1)){
+    if(a.dataset.ready)continue;
+    const link=document.createElement('link');
+    link.rel='preload';link.as='script';link.href=a.src;
+    document.head.append(link);
+   }
+   pending=queue.reduce((prev,asset)=>prev.then(()=>new Promise((resolve,reject)=>{
+    if(asset.dataset.ready)return resolve();
+    const script=document.createElement('script');
+    script.src=asset.src;
+    script.onload=()=>{asset.dataset.ready='1';resolve();};
+    script.onerror=()=>{script.remove();reject();};
+    document.head.append(script);
+   })),Promise.resolve()).then(()=>true,()=>{pending=null;return false;});
+   return pending;
+  };
+ }
+ const workflow=loader('srmAssets'),retry=$('srmRetry');
+ window.prepareSRM=async()=>{retry.hidden=true;const ok=await workflow();retry.hidden=ok;return ok;};
  retry.onclick=()=>window.prepareSRM();
  document.addEventListener('click',e=>{
   if(window.DCMSRM)return;
-  const button=e.target.closest('[data-srm-open],[data-jump="srmWorkflow"]');
-  if(!button)return;
+  const b=e.target.closest('[data-srm-open],[data-jump="srmWorkflow"]');
+  if(!b)return;
   e.preventDefault();e.stopPropagation();
-  window.prepareSRM().then(ok=>{if(ok&&window.DCMSRM&&button.isConnected&&!document.getElementById('top').inert)button.click();});
+  window.prepareSRM().then(ok=>{if(ok&&window.DCMSRM&&b.isConnected&&!$('top').inert)b.click();});
  },true);
+ // Start fetching when the user interacts with either field or an existing session resumes.
+ const load=loader('appAssets'),btn=$('loginBtn'),pw=$('loginPassword'),company=$('loginPartner');
+ async function prepare(){
+  const ready=await load();
+  if(!ready)$('loginError').textContent='화면을 불러오지 못했습니다. 로그인을 다시 눌러 주세요.';
+  return ready;
+ }
+ company.addEventListener('focus',prepare,{once:true});
+ pw.addEventListener('focus',prepare,{once:true});
+ pw.onkeydown=e=>{if(e.key==='Enter')btn.click();};
+ btn.onclick=async function submit(){
+  if(!company.value||!pw.value){$('loginError').textContent='업체명과 접속코드를 입력해 주세요.';return;}
+  btn.disabled=true;btn.textContent='준비 중…';
+  const ready=await prepare();
+  btn.disabled=false;btn.textContent='로그인';
+  if(ready&&btn.onclick!==submit)btn.click();
+ };
+ try{if(sessionStorage.getItem('dcm-partner-login-company'))prepare();}catch(_){}
 })();
 </script></body></html>

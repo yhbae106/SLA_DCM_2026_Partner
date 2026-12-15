@@ -71,6 +71,7 @@ function walk(dir='.'){return fs.readdirSync(dir,{withFileTypes:true}).flatMap(e
 for(const file of walk().filter(x=>x.endsWith('.js'))){new vm.Script(read(file),{filename:file});}
 ok('all JavaScript parses');
 await import('./trend-regression.mjs');
+await import('./entry-regression.mjs');
 await import('./monthly-history-regression.mjs');
 await import('./srm-metrics-regression.mjs');
 await import('./srm-ui-regression.mjs');
@@ -103,7 +104,7 @@ const initialBytes=fs.statSync('index.html').size+localAssets.reduce((s,p)=>s+fs
 // 10 KB to the reliability release, with no new libraries or startup requests.
 // Install UI, manifest and home-screen icon: allow at most 16 KB extra, no library dependency.
 if(initialBytes>171000)fail('Initial local payload budget exceeded: '+initialBytes);
-ok('initial local payload '+Math.round(initialBytes/1024)+' KB');
+ok('complete local payload including deferred modules '+Math.round(initialBytes/1024)+' KB');
 
 const partnerJs=read('partner.js');
 if(!partnerJs.includes("type:'partnerSaveActions'")||!partnerJs.includes('savePendingActions'))fail('Authenticated Partner batch Save is not implemented');

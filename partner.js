@@ -733,6 +733,7 @@ function start(){
     }
   };
   $('logoutBtn').onclick=()=>logout(true);
+  $('loginPassword').onkeydown=null;
   $('loginBtn').onclick=login;
   $('actionSearch').addEventListener('compositionend',ev=>{
    if(actionSearch!==ev.target.value){actionSearch=ev.target.value;activeKpi=null;actionLimit=30;renderAction(true);}
@@ -745,7 +746,7 @@ function start(){
   });
   document.querySelectorAll('[data-jump]').forEach(b=>b.onclick=()=>jumpTo(b.dataset.jump));
   const sp=sessionStorage.getItem(SESSION_PARTNER)||'',sw=sessionStorage.getItem(SESSION_PASSWORD)||'';
-  if(sp&&sw){
+  if(sp&&sw&&!$('loginPartner').value){
     $('loginPartner').value=sp;$('loginPassword').value=sw;void login();
   }
 }
