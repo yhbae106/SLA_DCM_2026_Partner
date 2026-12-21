@@ -175,8 +175,24 @@ function savePartnerOverride(k,field,value){
  window.DCMSRM?.update?.();
  setActionStatus('업체 입력이 임시 저장되었습니다 · 저장(마스터에게 전달) 버튼을 눌러주세요',false,true);
 }
-function months(){return [...new Set(data.map(r=>r.month).filter(Boolean))].sort();}
-function scope(m){const o=$('outlet')?.value||'전체';return data.filter(r=>r.month===m&&(o==='전체'||r.outlet===o));}
+const snapshots=new WeakMap();
+function indexMonths(){
+ if(snapshots.has(data))return snapshots.get(data);
+ const groups=new Map();
+ for(const r of data){
+  if(!r.month)continue;
+  if(!groups.has(r.month))groups.set(r.month,[]);
+  groups.get(r.month).push(r);
+ }
+ const index={groups,periods:[...groups.keys()].sort()};
+ snapshots.set(data,index);
+ return index;
+}
+function months(){return indexMonths().periods;}
+function scope(m){
+ const o=$('outlet')?.value||'전체',rows=indexMonths().groups.get(m)||[];
+ return o==='전체'?rows.slice():rows.filter(r=>r.outlet===o);
+}
 function prevMonth(cur){const ms=months(),i=ms.indexOf(cur);return i>0?ms[i-1]:null;}
 function refreshSelectors(followLatest=false){
  const oldO=$('outlet')?.value||'전체',oldM=$('month')?.value||'',wasSingle=outletCount===1;
@@ -211,7 +227,6 @@ function streakRows(cur,curr){
   return all.filter(r=>currentKeys.has(key(r)));
 }
 function risks(cur,curr,prior,ch,streaks=streakRows(cur,curr)){const pmap=new Map(prior.map(r=>[key(r),r])),o2x=new Set((ch.oToX||[]).map(x=>`${x.outlet}|||${x.businessNo}|||${x.entity}`));return streaks.filter(r=>E.some(e=>L.normStatus(r.statuses?.[e])==='X')).map(r=>{let score=0,xCount=0;E.forEach(e=>{if(L.normStatus(r.statuses?.[e])!=='X')return;xCount++;score+=2;const st=r.entityStreak[e]||0;if(st>=2)score+=3*Math.min(st-1,3);if(o2x.has(`${r.outlet}|||${r.businessNo}|||${e}`))score+=4;if(!L.normStatus(pmap.get(key(r))?.statuses?.[e]))score+=2;});return {...r,score,xCount,priority:score>=12?'P1':score>=7?'P2':'P3'};}).sort((a,b)=>b.score-a.score||b.xCount-a.xCount||String(a.businessName).localeCompare(String(b.businessName),'ko'));}
-const actionMap=()=>new Map(actions.map(a=>[a.key,a]));
 function actionFor(r){
  const k=key(r),saved=actionIndex.get(k)||{};
  const hist=window.DCM_MONTHLY_ACTION_HISTORY?.get($('month')?.value||'',k);
