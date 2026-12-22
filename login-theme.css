@@ -1,35 +1,22 @@
 body:has(.login-overlay:not(.hidden-login)) :is(#partnerSide,#top){display:none}
-.login-overlay{display:grid;place-items:center;min-height:100vh;min-height:100svh;padding:24px;background:radial-gradient(ellipse at 31% 24%,#21223a,transparent 54%),#101116}
-.login-hero{width:min(100%,944px);display:grid;grid-template-columns:1fr 1fr;border:1px solid #383947;border-radius:23px;box-shadow:0 20px 60px #03030c55;overflow:hidden;background:#191a22}
-.intro{position:relative;overflow:hidden;padding:46px;color:#fff;background:radial-gradient(ellipse at 78% 90%,#464b86,transparent 66%),linear-gradient(145deg,#202134,#272940)}
-.intro .dcm-brand{padding:0}
-.intro .dcm-mark{background:#727ff4}
-.intro .dcm-brand small{color:#c2c5ff}
+.login-overlay{display:grid;place-items:center;min-height:100vh;min-height:100svh;padding:24px;background:#f4f6fa}
+.login-hero{width:min(100%,944px);display:grid;grid-template-columns:1fr 1fr;border:1px solid #dbe5ea;border-radius:23px;box-shadow:0 20px 60px #1434490e;overflow:hidden;background:white}
+.intro{position:relative;overflow:hidden;padding:46px;color:var(--deep);background:linear-gradient(145deg,#f4fbfa,#d9f2ee)}
+.intro .dcm-brand{padding:0}.intro .dcm-mark{background:var(--accent)}.intro .dcm-brand small{color:var(--accent)}
 .intro h1{font-size:32px;letter-spacing:-1.3px;margin:90px 0 13px}
-.intro p{font-size:15px;line-height:1.85;color:#d0d2e7}
-.network{position:absolute;bottom:0;left:0;width:100%;color:#adb3ff9c}
+.intro p{font-size:15px;line-height:1.85;color:#355865}
+.network{position:absolute;bottom:0;left:0;width:100%;color:#42a79988}
 .login-panel{padding:48px clamp(26px,5vw,64px)}
-.brand-logo{width:84px;padding:6px 10px;border-radius:7px;box-sizing:content-box;background:white;height:auto;display:block}
+.brand-logo{width:96px;height:auto;display:block}
 .login-panel h2{font-size:26px;letter-spacing:-1px;margin:28px 0 22px}
 .login-panel label{display:block;font-size:13px;font-weight:700;margin:17px 0 7px}
-.login-input-new{width:100%;padding:0 13px;height:48px;background:#13141b;border:1px solid #47495d;border-radius:9px;font-size:16px;color:var(--ink)}
-.code{position:relative}
-.code input{padding-right:72px}
-#reveal{position:absolute;right:5px;top:5px;height:38px;color:#dfe0f3;font-size:13px;border:0;border-radius:6px;background:#252631;padding:0 12px;cursor:pointer}
-.login-panel .remember{display:flex;align-items:center;gap:8px;font-weight:500;color:#dfe0f3;cursor:pointer}
+.login-input-new{width:100%;padding:0 13px;height:48px;background:white;border:1px solid #cad6e0;border-radius:9px;font-size:16px;color:var(--ink)}
+.code{position:relative}.code input{padding-right:72px}
+#reveal{position:absolute;right:5px;top:5px;height:38px;color:#34506a;font-size:13px;border:0;border-radius:6px;background:#f1f5f8;padding:0 12px;cursor:pointer}
+.login-panel .remember{display:flex;align-items:center;gap:8px;font-weight:500;color:#455b72;cursor:pointer}
 .remember input{margin:0;accent-color:var(--accent);width:17px;height:17px}
-#loginBtn{width:100%;height:50px;background:#5261d7;border:0;color:white;border-radius:9px;font-size:16px;font-weight:700;cursor:pointer;margin-top:12px}
-#loginBtn:hover{background:var(--deep)}
-#loginBtn:disabled{opacity:.65}
-#loginError{color:#ff919f;font-size:13px;margin-top:10px}
-#loginError:empty{display:none}
+#loginBtn{width:100%;height:50px;background:var(--accent);border:0;color:white;border-radius:9px;font-size:16px;font-weight:700;cursor:pointer;margin-top:12px}
+#loginBtn:hover{background:var(--deep)}#loginBtn:disabled{opacity:.65}
+#loginError{color:#b22331;font-size:13px;margin-top:10px}#loginError:empty{display:none}
 .login-help{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;border-top:1px solid var(--stroke);padding-top:20px;margin-top:28px;font-size:12px;line-height:1.7;color:var(--muted)}
-
-@media(max-width:800px){.login-hero{display:block;max-width:448px}
-.intro{padding:18px 25px}
-.intro :is(h1,p,.network){display:none}
-.login-panel{padding:26px}
-.login-overlay{padding:12px}
-.login-panel h2{margin:18px 0}
-.login-panel .brand-logo{width:80px}
-}
+@media(max-width:800px){.login-hero{display:block;max-width:448px}.intro{padding:18px 25px}.intro :is(h1,p,.network){display:none}.login-panel{padding:26px}.login-overlay{padding:12px}.login-panel h2{margin:18px 0}.login-panel .brand-logo{width:80px}}
